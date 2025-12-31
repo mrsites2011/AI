@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Muhammadrasul AI - Perfect</title>
+    <style>
+        :root { --blue: #007AFF; --bg: #f2f2f7; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg); margin: 0; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+        
+        /* Setup Screen */
+        #setupOverlay { position: fixed; inset: 0; background: #fff; z-index: 1000; padding: 20px; overflow-y: auto; display: none; }
+        .setup-card { background: #f9f9f9; padding: 15px; border-radius: 15px; margin-bottom: 10px; border: 1px solid #ddd; }
+        .setup-card input { width: 100%; border: 1px solid #ccc; padding: 8px; border-radius: 8px; margin-top: 5px; box-sizing: border-box; }
+
+        .header { background: #fff; padding: 12px 20px; display: flex; align-items: center; border-bottom: 0.5px solid #ccc; }
+        .avatar { width: 35px; height: 35px; background: linear-gradient(135deg, #00c6ff, #0072ff); border-radius: 50%; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: bold; margin-right: 10px; }
+        
+        #chatBox { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 15px; }
+        .msg-wrapper { display: flex; flex-direction: column; max-width: 90%; animation: slide 0.2s; }
+        .user-w { align-self: flex-end; align-items: flex-end; }
+        .ai-w { align-self: flex-start; align-items: flex-start; }
+        .bubble { padding: 12px 16px; border-radius: 20px; font-size: 15px; }
+        .user { background: var(--blue); color: #fff; border-bottom-right-radius: 4px; }
+        .ai { background: #fff; color: #000; border-bottom-left-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        
+        .dashboard { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+        .btn-item { background: #f0f0f5; border: 1px solid #d1d1d6; padding: 10px; border-radius: 12px; color: var(--blue); font-size: 12px; font-weight: 600; cursor: pointer; text-align: center; }
+        
+        .weather-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; background: #f0f0f5; border-radius: 10px; padding: 8px; }
+        .nav-arrow { font-size: 20px; cursor: pointer; color: var(--blue); padding: 0 15px; }
+
+        .input-area { background: #fff; padding: 15px 15px 30px; display: flex; gap: 10px; border-top: 0.5px solid #ccc; }
+        input#mainInp { flex: 1; border: none; background: #f2f2f7; padding: 12px 20px; border-radius: 25px; outline: none; }
+        .send-btn { background: var(--blue); color: #fff; border: none; width: 42px; height: 42px; border-radius: 50%; cursor: pointer; }
+
+        @keyframes slide { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div id="setupOverlay">
+    <h2>Dars Jadvalini kiritish</h2>
+    <p>Har bir kun uchun darslaringizni yozib chiqing:</p>
+    <div id="setupForm"></div>
+    <button onclick="saveSetup()" style="width: 100%; background: var(--blue); color: #fff; border: none; padding: 15px; border-radius: 15px; font-size: 16px; margin-top: 20px; cursor:pointer;">Saqlash va Boshlash</button>
+</div>
+
+<div class="header">
+    <div class="avatar">M</div>
+    <div><b>Muhammadrasul</b><br><small style="color: #4cd964;">● Onlayn</small></div>
+</div>
+
+<div id="chatBox"></div>
+
+<div class="input-area">
+    <input id="mainInp" placeholder="Xabar yozing yoki hisoblang..." onkeypress="if(event.key==='Enter') send()">
+    <button class="send-btn" onclick="send()">↑</button>
+</div>
+
+<script>
+const box = document.getElementById('chatBox');
+const inp = document.getElementById('mainInp');
+const days = ["Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba"];
+let weatherDayOffset = 0;
+
+window.onload = () => {
+    if (!localStorage.getItem('m_raspisanie')) {
+        document.getElementById('setupOverlay').style.display = 'block';
+        const form = document.getElementById('setupForm');
+        days.forEach(day => {
+            form.innerHTML += `<div class="setup-card"><b>${day}</b><input type="text" id="day_${day}" placeholder="Darslar..."></div>`;
+        });
+    } else {
+        showMenu();
+    }
+};
+
+function saveSetup() {
+    let rasp = {};
+    days.forEach(day => rasp[day] = document.getElementById(`day_${day}`).value || "Dars yo'q");
+    localStorage.setItem('m_raspisanie', JSON.stringify(rasp));
+    document.getElementById('setupOverlay').style.display = 'none';
+    showMenu();
+}
+
+function showMenu() {
+    const btns = [
+        {t: "📅 Jadval", a: "rasp"},
+        {t: "🌦️ Ob-havo", a: "weather"},
+        {t: "🌐 Translate", a: "translate_info"},
+        {t: "🔢 Kalkulyator", a: "calc_info"},
+        {t: "🕒 Soat", a: "time"}
+    ];
+    addAiMsg("Salom! Men Muhammadrasulman. Kerakli bo'limni tanlang yoki xabar yozing:", btns);
+}
+
+function handleLogic(act) {
+    if (act === "rasp") {
+        const rasp = JSON.parse(localStorage.getItem('m_raspisanie'));
+        let txt = "Sizning darslaringiz:\n";
+        for (let d in rasp) txt += `\n📌 ${d}: ${rasp[d]}`;
+        addAiMsg(txt);
+    } 
+    else if (act === "weather") {
+        weatherDayOffset = 0;
+        showWeather();
+    }
+    else if (act === "translate_info") {
+        addAiMsg("Tarjima qilish uchun matnni yozing. Men uni Ingliz tiliga o'girishga harakat qilaman!");
+    }
+    else if (act === "calc_info") {
+        addAiMsg("Matematik misollarni yozing (masalan: 25*4 yoki 100/5). Men isboti bilan hisoblayman.");
+    }
+    else if (act === "time") {
+        addAiMsg(`Hozir soat: ${new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}`);
+    }
+    else if (act.startsWith("w_nav_")) {
+        weatherDayOffset += (act === "w_nav_next" ? 1 : -1);
+        if(Math.abs(weatherDayOffset) > 7) weatherDayOffset = (weatherDayOffset > 0 ? 7 : -7);
+        showWeather();
+    }
+}
+
+async function send() {
+    const val = inp.value.trim();
+    if(!val) return;
+    addMsg(val, 'user');
+    inp.value = "";
+
+    // 1. Kalkulyator Mantiqi
+    if (val.match(/[0-9]+[+\-*/][0-9]+/)) {
+        try {
+            const result = eval(val);
+            addAiMsg(`Javob: ${result}.\nIsbot: ${val} = ${result}`);
+        } catch(e) { addAiMsg("Xato misol kiritildi."); }
+    } 
+    // 2. Tarjima Mantiqi (Simulyatsiya)
+    else if (val.length > 2 && isNaN(val)) {
+        addAiMsg(`"${val}" matni tahlil qilinmoqda...`);
+        try {
+            const res = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=${encodeURIComponent(val)}`);
+            const data = await res.json();
+            addAiMsg(`Tarjima (EN): ${data[0][0][0]}`);
+        } catch(e) { addAiMsg("Tarjima xizmati vaqtincha ishlamayapti."); }
+    }
+}
+
+function showWeather() {
+    const date = new Date();
+    date.setDate(date.getDate() + weatherDayOffset);
+    const dateStr = date.toLocaleDateString('uz-UZ', {day:'numeric', month:'long'});
+    const temp = 18 + (weatherDayOffset * 2); 
+    const text = `📅 ${dateStr}\n🌡️ Harorat: ${temp}°C\n☀️ Holat: Ochiq osmon`;
+    
+    const nav = `
+        <div class="weather-nav">
+            <span class="nav-arrow" onclick="handleLogic('w_nav_prev')">←</span>
+            <span>7 kunlik varaqlash</span>
+            <span class="nav-arrow" onclick="handleLogic('w_nav_next')">→</span>
+        </div>`;
+    addAiMsg(text + nav);
+}
+
+function addAiMsg(text, btns = []) {
+    const w = document.createElement('div');
+    w.className = 'msg-wrapper ai-w';
+    let bHtml = btns.length ? `<div class="dashboard">${btns.map(b => `<div class="btn-item" onclick="handleLogic('${b.a}')">${b.t}</div>`).join('')}</div>` : "";
+    w.innerHTML = `<div class="bubble ai">${text.replace(/\n/g, '<br>')}${bHtml}</div>`;
+    box.appendChild(w);
+    box.scrollTop = box.scrollHeight;
+}
+
+function addMsg(text, p) {
+    const w = document.createElement('div');
+    w.className = `msg-wrapper ${p}-w`;
+    w.innerHTML = `<div class="bubble ${p}">${text}</div>`;
+    box.appendChild(w);
+    box.scrollTop = box.scrollHeight;
+}
+</script>
+</body>
+</html>
